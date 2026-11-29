@@ -20,7 +20,7 @@
   
  # Pieces
  PIECE_COLOR_P1: .word 0x00FFA500 # Orange Piece For Player 1
- PIECE_COLOR_P2: .word 0x00000080 # Navy Blue Piece For Player 2. P2 Has Legendary Aura.
+ PIECE_COLOR_P2: .word 0x00000080 # Navy Blue Piece For Player 2 (The Computer AI)
   
  # Array
  .align 2 # Used Since Last Element Was Word
@@ -126,8 +126,6 @@
 
    drawExit:
      jr $ra
-
- # VGhlIGtleSBpcyBoaWRkZW4gaW4gdGhlIGVycm9yIGxvZ3Mu 
   
  # Board Utility: Update Board Pieces.
  # Value = 0: EMPTY
@@ -145,7 +143,7 @@
   
   check_row_loop:
    # start of loop
-    # jal update_board_at_pos
+   # jal update_board_at_pos
    
    lw $t0, GRID_ROWS
        
@@ -166,9 +164,9 @@
   lw $a2, 12($sp)
   lw $a1, 8($sp)
   lw $a0, 4($sp)
-  lw $ra, 0($sp) #use lw at end!
+  lw $ra, 0($sp) # Loads Respitory Data In the End of the Procedure
   addi $sp, $sp, 16
-  jr $ra # Enter..Eternal Suffering (Episode 2)
+  jr $ra 
  
  set_tile_number: # Sets the Tile's Color Number From $a0 column # and $a1 row #, and $a2 tile #
   # Calculation For Array: Base + (row * Col #) * 4 (4 Bytes Allocated Per Word)
@@ -192,7 +190,7 @@
   move $t1, $a1 # $t2 = current row #
   add $t2, $t0, $t1 #t2 = total sum
 
-  sll $t2, $t2, 2 # Shift 2 literals. We are Now Smart.
+  sll $t2, $t2, 2 # Shift 2 literals.
   add $t2, $s4, $t2 # GOMOKU_GRID + offset
   lw $s3, 0($t2) # load tile value into $s3
   jr $ra
@@ -348,7 +346,7 @@
      jr $ra
  
  
- # Game Loop + Insert Piece Functions. A.K.A Code => Bug => Regret => Despair => Wake Up => Repeat
+ # Game Loop + Insert Piece Functions. 
  # Game Loop
  # 1) Checks For Keyboard Input
  # 2) If Keyboard Moves WASD, Move the Piece Pointer (Update The Pointer)
@@ -371,7 +369,7 @@
   beq $t1, $zero, wait_for_keyboard # IF NOT READY (zero), repeat
   
  read_key:
-  lb $t2, 4($t0)      # Get the character code from data register
+  lb $t2, 4($t0)  # Get the character code from data register
   
  check_up: #Check Up Key
   li $t3, 'w'
@@ -449,8 +447,8 @@
     ble $s1, $zero, jump_to_keyboard # If col goes out of bounds don't do it
     addi $s1, $s1, -1 # col -= 1
     
-    move $a0, $s1      # column
-    move $a1, $s2      # row
+    move $a0, $s1 # column
+    move $a1, $s2 # row
     jal get_tile_number
     
     bne $s3, $zero, find_left_spot
@@ -479,7 +477,7 @@
   move $s6, $s2
   
   find_right_spot:
-    bge $s1, $t4, jump_to_keyboard # If col goes out of bounds don't do it
+    bge $s1, $t4, jump_to_keyboard # If col goes out of bounds don't juggle the piece out of bounds
     addi $s1, $s1, 1 # col += 1
     
     move $a0, $s1      # column
@@ -521,7 +519,7 @@
   get_color_p1: # Calculated!
    lw $a2, PIECE_COLOR_P1
    j update_piece_paint
-  get_color_p2: # Poorly...
+  get_color_p2: # Brilliantly...
    lw $a2, PIECE_COLOR_P2
    j update_piece_paint
   
@@ -596,46 +594,11 @@
    
   clear_done:
    jal update_board
-   j main # This Finishes After GTA 6's Release
+   j main 
  
- # Smart, Neccesary...and Dangerous
+ 
  end_program: 
   li $v0, 10 
   syscall # A Force of Nature
  
-  
- # This section has its own entrance music. u cant hear it though, because its john cena.
- 
- # Idea: Dark Mode. 
- 
- # Idea: Flip Board?
- 
- # I don't leave comments..I leave legacies.
- 
- # ====
- # Banana Theory: Everything in the world is a banana. There is evidence the Universe itself is shaped as a banana; the molecues inside and planets all represent micro-atoms, which, in planck scale, do not form straight lines, but rather crescent shaped curvature. This is a law that compares in scale to Newton's, Hooke's, and Kepler's Laws
- # Gravity, Eletromagnetism, and strong and weak forces are merely the result of sub-atomic bananas interlocking, peeling, and bruising among each other. A black hole, for instance, is a region in space where bananas are mashed so densely even light cannot escape the peel.
- # To Add Onto this, 60% of human's DNA is identical to that of a banana. Evolutionary Biologist Attribute this to a Common Ancestor, However, the Pan-Banana Model Argues the Opposite: Humans are merely bi-pedal transport systems engineered with banana DNA to spread potasium across the globe.
- # The mitochandria, is often called "the powerhouse of the cell". Under high-powered eletron microscopes, these mitochondia are distinctly bean, or banana-shaped, proving life itself is powered by microscopic bananas.
- # Bananas Disguise Themslves as a Unique Fruit, But Are Actually In the Family of True Berries. Maybe They're Hiding a Secret About Their True Origin...
- # Across human civilization and various cultures, the banana has become an ultimate unit of measurement: "banana of scale". This isn't an internet joke; this is the subconcious recognition of the fundemental truth of how bananas are the only accurate unit of measurement because everything else is already made out of bananas.
- # There may be finite timelines where humans survive, with as time going on, there are less and less timelines where we actually survive. Take Nuclear Bombs, for Instance. There are less and less timelines where humans are still going, ramping up to the 1950's where true nuclear powers form. This all leads up to now. You see wars, Soveit Union Falling, Iran War, Advance of AI, Smartphones. All the Other Timelines are Extinguished, Leading to the Inevitable: the Only timeline possible is one where ridiculous and bizare things are to happen. 
- # This therefore is visualized in a banana, where as you open the peel, you see more of the inside of the fruit, the non-viable seeds, and its pale inner core, when biting into it. It's a matter of time until the fruit is no more... 
- # End of Banana Theory. Best theory imaginable.
- # ====
- 
- # Here be Dragons. (These are actually scaley, fire-breathing lizards with the empathy of housecats. With negative impulse control. and everytime a fire is started it is purely accidental. it's just they have a hiccup or a small burp and it can burn someone's eyebrow off mystically...hence why they take a 300-year recovery of depression by taking a power-nap)
- 
- # More Ideas To Be Added By Graydom Isom <= Senior Dev
- 
- # Maybe Benjamin Bruns <= Coding Warrior
- 
- # And Caleb Lewis Will Make Claude 2.0 <= Academic Weapon
- 
- # And Jonathan. We'll Find Out About Him <= (Not Sus) (Pleads the 5th) (shhh)
- 
- # Final Step: Put This On LinkedIn Homepage
- 
- # Other Idea: "Hard Mode." Hard-vard is Still Cooking Up..Dada-base Research.
- 
- 
+  # End of Assembly Project! 
