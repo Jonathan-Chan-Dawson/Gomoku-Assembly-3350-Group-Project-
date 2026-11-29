@@ -45,7 +45,7 @@
   la $s4, GOMOKU_GRID # The 15 * 15 array. 0 = no piece, 1 = P1, 2 = P2
  
   jal drawBoard # <= All Good 
-  j game_loop # Enter Eternal Loop
+  j game_loop # Enter Game Loop
   
   #jal drawBoard
   #li $a0, 7
