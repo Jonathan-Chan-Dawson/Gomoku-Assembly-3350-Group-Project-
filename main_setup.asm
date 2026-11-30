@@ -543,7 +543,78 @@
   jal update_board_at_pos
   
  
- check_win: # Check For Win. Check Vertical, Horizontal, Right-Left Diagonals, and Left-Right Diagonals
+ check_win:
+  # (dcol, drow) for each axis. $s1 = col, $s2 = row of the piece just placed
+  li $a2, 1          # horizontal
+  li $a3, 0
+  jal check_axis
+  beq $v0, 1, player_wins
+
+  li $a2, 0          # vertical
+  li $a3, 1
+  jal check_axis
+  beq $v0, 1, player_wins
+
+  li $a2, 1          # diagonal \
+  li $a3, 1
+  jal check_axis
+  beq $v0, 1, player_wins
+
+  li $a2, 1          # diagonal /
+  li $a3, -1
+  jal check_axis
+  beq $v0, 1, player_wins
+  j switch_players# no win: fall into switch_players
+
+# check_axis: $a2 = dcol, $a3 = drow. Returns $v0 = 1 if 5+ in a row on this axis
+check_axis:
+  addi $sp, $sp, -4
+  sw $ra, 0($sp)
+  li $t8, 1                  # count starts at 1: the piece we just placed
+
+  # walk in the + direction
+  move $t3, $s1              # col
+  move $t4, $s2              # row
+ walk_forward:
+  add $t3, $t3, $a2
+  add $t4, $t4, $a3
+  blt $t3, 0, walk_back_start     # out of bounds: stop this direction
+  blt $t4, 0, walk_back_start
+  bge $t3, 15, walk_back_start
+  bge $t4, 15, walk_back_start
+  move $a0, $t3
+  move $a1, $t4
+  jal get_tile_number             # tile -> $s3
+  bne $s3, $s0, walk_back_start   # empty or opponent: stop this direction
+  addi $t8, $t8, 1
+  j walk_forward
+
+  # walk in the - direction
+ walk_back_start:
+  move $t3, $s1
+  move $t4, $s2
+ walk_backward:
+  sub $t3, $t3, $a2
+  sub $t4, $t4, $a3
+  blt $t3, 0, count_done
+  blt $t4, 0, count_done
+  bge $t3, 15, count_done
+  bge $t4, 15, count_done
+  move $a0, $t3
+  move $a1, $t4
+  jal get_tile_number
+  bne $s3, $s0, count_done
+  addi $t8, $t8, 1
+  j walk_backward
+
+ count_done:
+  li $v0, 0
+  blt $t8, 5, axis_return
+  li $v0, 1
+ axis_return:
+  lw $ra, 0($sp)
+  addi $sp, $sp, 4
+  jr $ra # Check For Win. Check Vertical, Horizontal, Right-Left Diagonals, and Left-Right Diagonals
  
  switch_players: # Switch Players After Check Win, Then End Turn. Think a Speed-Bump
   li $t0, 1 # <= 1
@@ -576,9 +647,17 @@
  # 1) Get Current Piece
  # 2) Check Horizontal, Diagonal, and Vertical Both Directions in 4 Functions.
  #    If Any Have >= 5 In a Row, Game Is Won For That Player.
- simulate_win: 
- 
+player_wins:
+  # TODO: show "Player $s0 wins" (syscall 4 to the console is the easy version)
  wait_for_keyboard_after_win:
+  lui $t0, 0xFFFF
+  lw $t1, 0($t0)
+  andi $t1, $t1, 1
+  beq $t1, $zero, wait_for_keyboard_after_win
+  lb $t2, 4($t0)
+  li $t3, 'r'
+  beq $t2, $t3, func_restart_game     # you already wrote this
+  j wait_for_keyboard_after_win
  
  # Restart Function, Press 'r'
  func_restart_game: 
