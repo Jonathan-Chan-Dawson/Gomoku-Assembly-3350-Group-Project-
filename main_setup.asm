@@ -701,7 +701,7 @@ player_wins:
    jal update_board
    j main 
  
- 
+ # Ends The Program, Right Timeline.
  end_program: 
   li $v0, 10 
   syscall # A Force of Nature
