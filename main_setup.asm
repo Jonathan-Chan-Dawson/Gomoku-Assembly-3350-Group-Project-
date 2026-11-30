@@ -500,9 +500,13 @@
   
  check_space: # Move to Insert Piece
   li $t3, ' '
-  bne $t2, $t3, jump_to_keyboard
+  bne $t2, $t3, check_restart
   j insert_piece #s1 is col, s2 is row 
  
+ check_restart: # For the function I'll have it jump to restart
+  li $t3, 'r'
+  bne $t2, $t3, jump_to_keyboard
+  j func_restart_game
  
   
  
@@ -564,10 +568,10 @@
   li $a3, -1
   jal check_axis
   beq $v0, 1, player_wins
-  j switch_players# no win: fall into switch_players
+  j switch_players # no win: fall into switch_players
 
 # check_axis: $a2 = dcol, $a3 = drow. Returns $v0 = 1 if 5+ in a row on this axis
-check_axis:
+ check_axis:
   addi $sp, $sp, -4
   sw $ra, 0($sp)
   li $t8, 1                  # count starts at 1: the piece we just placed
