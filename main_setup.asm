@@ -7,7 +7,7 @@
 
 # Notes: Use t For Temporary, a For Into-Functions, v for syscalls
  .data
- BOARD_START: .word 0x10010004 # start in top left corner
+ BOARD_START: .word 0x10040000 # start in top left corner
  imageBuffer: .space 0x80000 # allocate space for 512 x 256 x 4 (each pixel is stored with a word)
  BOARD_COLOR: .word 0x00E8D3A8 # light tan board color
  LINE_COLOR: .word 0x004A3B2A # darker grid color
@@ -43,7 +43,6 @@
  
   li $s3, 0 # Unknown Tile Number
   la $s4, GOMOKU_GRID # The 15 * 15 array. 0 = no piece, 1 = P1, 2 = P2
- 
   jal drawBoard # <= All Good 
   j game_loop # Enter Game Loop
   
@@ -71,11 +70,11 @@
  drawBoard:
    lw $t4, BOARD_COLOR       # background color
    lw $t7, LINE_COLOR        # grid line color
-   li $t1, 0                 # y = 0
+   lw $t0, BOARD_START
+   li $t1, 0                # y = 0
 
    drawRow:
      bge $t1, 256, drawExit
-
      lw $t0, BOARD_START
      sll $t3, $t1, 10        # y * 1024 bytes per row
      add $t0, $t0, $t3       # row starting address
@@ -378,11 +377,42 @@
  # 6) On Win, Press 'r' To Reset (Loop) and Then Show Player Won and End
  
  game_loop:
-  lw $s1, player_row_start
-  lw $s2, player_col_start
-
-  jal update_board
-  j update_pointer_piece
+  # Start at middle
+  lw $s1, player_col_start
+  lw $s2, player_row_start
+  
+  move $a0, $s1
+  move $a1, $s2
+  
+  jal get_tile_number
+  
+  beqz $s3, startFound
+  
+  findStart:
+    addi $s1, $s1, 1
+    
+    # Check start posoition if row is still valid
+    blt $s1, 15, checkStart
+    
+    # Loop to next row
+    addi $s2, $s2, 1
+    li $s1, 0
+    
+    # Check start position if column is still valid
+    blt $s2, 15, checkStart
+    
+    # Reset to row 0
+    li $s2, 0
+    
+  checkStart:
+    move $a0, $s1
+    move $a1, $s2
+    jal get_tile_number
+    bnez $s3, findStart
+  
+  startFound:
+    jal update_board
+    j update_pointer_piece
 
  wait_for_keyboard: 
   lui $t0, 0xFFFF     # Base MMIO Address
