@@ -18,3 +18,12 @@ Run:
 - It will then check and upgrade grids.
 - We then alternate between turns; the Goal is hopefully 5 in a row.
 - Once 5 in a ROW. That player wins, and you can RESET everything after.
+
+Instructions:
+
+- open game file in mars
+- connect bitmap display and keyboard simulator
+- assemple and run games
+- to moves pieces use 'WASD'
+- to place peice press 'space'
+- to restart game press 'r'
