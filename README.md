@@ -23,7 +23,7 @@ Instructions:
 
 - open game file in mars
 - connect bitmap display and keyboard simulator
-- assemple and run games
+- assemble and run game
 - to moves pieces use 'WASD'
-- to place peice press 'space'
+- to place peices press 'space'
 - to restart game press 'r'
