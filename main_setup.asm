@@ -20,7 +20,7 @@
   
  # Pieces
  PIECE_COLOR_P1: .word 0x00FFA500 # Orange Piece For Player 1
- PIECE_COLOR_P2: .word 0x00000080 # Navy Blue Piece For Player 2. P2 Has Legendary Aura.
+ PIECE_COLOR_P2: .word 0x00000080 # Navy Blue Piece For Player 2 (The Computer AI)
   
  # Array
  .align 2 # Used Since Last Element Was Word
@@ -45,7 +45,7 @@
   la $s4, GOMOKU_GRID # The 15 * 15 array. 0 = no piece, 1 = P1, 2 = P2
  
   jal drawBoard # <= All Good 
-  j game_loop # Enter Eternal Loop
+  j game_loop # Enter Game Loop
   
   #jal drawBoard
   #li $a0, 7
@@ -126,8 +126,6 @@
 
    drawExit:
      jr $ra
-
- # VGhlIGtleSBpcyBoaWRkZW4gaW4gdGhlIGVycm9yIGxvZ3Mu 
   
  # Board Utility: Update Board Pieces.
  # Value = 0: EMPTY
@@ -145,7 +143,7 @@
   
   check_row_loop:
    # start of loop
-    # jal update_board_at_pos
+   # jal update_board_at_pos
    
    lw $t0, GRID_ROWS
        
@@ -166,9 +164,9 @@
   lw $a2, 12($sp)
   lw $a1, 8($sp)
   lw $a0, 4($sp)
-  lw $ra, 0($sp) #use lw at end!
+  lw $ra, 0($sp) # Loads Respitory Data In the End of the Procedure
   addi $sp, $sp, 16
-  jr $ra # Enter Eternal Suffering (Episode 2)
+  jr $ra 
  
  set_tile_number: # Sets the Tile's Color Number From $a0 column # and $a1 row #, and $a2 tile #
   # Calculation For Array: Base + (row * Col #) * 4 (4 Bytes Allocated Per Word)
@@ -192,7 +190,7 @@
   move $t1, $a1 # $t2 = current row #
   add $t2, $t0, $t1 #t2 = total sum
 
-  sll $t2, $t2, 2 # Shift 2 literals. We are Now Smart.
+  sll $t2, $t2, 2 # Shift 2 literals.
   add $t2, $s4, $t2 # GOMOKU_GRID + offset
   lw $s3, 0($t2) # load tile value into $s3
   jr $ra
@@ -295,13 +293,13 @@
  # DRAW EMPTY PIECE ------------------------------------------
  # a0 holds x
  # a1 holds y
- # a2 holds color
  # Needs to draw a 5x5 board-colored piece with grid lines over the top to replace moving pieces
  # -----------------------------------------------------------------
  
  draw_empty_piece:
    li   $t7, 15 # grid spacing
    lw $t9, LINE_COLOR # line color
+   lw $t8, BOARD_COLOR # board color
    mul  $t0, $a0, $t7
    addi $t0, $t0, 22 # ux = 15*col + 22
    mul  $t1, $a1, $t7
@@ -324,32 +322,53 @@
      li $t7, 0
      
      emptyPieceCol:
-       bgt $t7, 10, endEmptyPieceCol
-       
+       bgt $t7, 10, endEmptyPieceRow
+
+       # current pixel x = startX + col
+       add $t3, $t0, $t7
+
+       # current pixel y = startY + row
+       add $t4, $t1, $t5
+
+       # skip if outside board bounds [22,232]
+       blt $t3, 22, skipPixel
+       blt $t4, 22, skipPixel
+       bgt $t3, 232, skipPixel
+       bgt $t4, 232, skipPixel
+
        beq $t7, 5, gridColor
        beq $t5, 5, gridColor
-       
+
        sw $a2, 0($t6)
+       j endEmptyPieceCol
+
+     skipPixel:
+       sw $t8, 0($t6)
+       j endEmptyPieceCol
+       
+     endEmptyPieceCol:
        addi $t6, $t6, 4
        addi $t7, $t7, 1 # Loop invariant
        j emptyPieceCol
      
-     endEmptyPieceCol:
+     endEmptyPieceRow:
        addi $t2, $t2, 1024 # Next row from left edge
        addi $t5, $t5, 1 # Add to row count
        j emptyPieceRow
        
      gridColor:
        sw $t9, 0($t6)
-       addi $t6, $t6, 4
-       addi $t7, $t7, 1 # Loop invariant
-       j emptyPieceCol
+       j endEmptyPieceCol
+       
+     backColor:
+       sw $t8, 0($t6)
+       j endEmptyPieceCol
    
    endDrawEmptyPiece:
      jr $ra
  
  
- # Game Loop + Insert Piece Functions. A.K.A Code => Bug => Regret => Despair => Wake Up => Repeat
+ # Game Loop + Insert Piece Functions. 
  # Game Loop
  # 1) Checks For Keyboard Input
  # 2) If Keyboard Moves WASD, Move the Piece Pointer (Update The Pointer)
@@ -372,48 +391,99 @@
   beq $t1, $zero, wait_for_keyboard # IF NOT READY (zero), repeat
   
  read_key:
-  lb $t2, 4($t0)      # Get the character code from data register
+  lb $t2, 4($t0)  # Get the character code from data register
   
  check_up: #Check Up Key
   li $t3, 'w'
   bne $t2, $t3, check_down
   ble $s2, $zero, jump_to_keyboard
   move $a0, $s2
-  addi $s2, $s2, -1 # row -= 1
+  
+  # Store old piece position
+  move $s5, $s1
+  move $s6, $s2
+  
+  # Collision checking
+  find_up_spot:
+    ble $s2, $zero, jump_to_keyboard # If row goes out of bounds don't do it
+    addi $s2, $s2, -1 # row -= 1
+    
+    move $a0, $s1      # column
+    move $a1, $s2      # row
+    jal get_tile_number
+    
+    bne $s3, $zero, find_up_spot
   
   addi $a0, $s1, 0 # column
   addi $a1, $s2, 1 # row
   jal update_board_at_pos
+
+  # Erase old piece position
+  move $a0, $s5
+  move $a1, $s6
+  jal update_board_at_pos
   
-  move $a1, $s2
   j update_pointer_piece
  
  check_down:
   li $t3, 's'
   bne $t2, $t3, check_left
   lw $t4, GRID_COLUMNS
+  
   addi $t4, $t4, -1
-  bge $s2, $t4, jump_to_keyboard
-  addi $s2, $s2, 1 # row += 1
+  
+  # Store old piece position
+  move $s5, $s1
+  move $s6, $s2
+  
+  find_down_spot:
+    bge $s2, $t4, jump_to_keyboard # If row goes out of bounds don't do it
+    addi $s2, $s2, 1 # row += 1
+    
+    move $a0, $s1      # column
+    move $a1, $s2      # row
+    jal get_tile_number
+    
+    bne $s3, $zero, find_down_spot
   
   addi $a0, $s1, 0 # column
   addi $a1, $s2, -1 # row
   jal update_board_at_pos
   
-  move $a1, $s2
+  # Erase old piece position
+  move $a0, $s5
+  move $a1, $s6
+  jal update_board_at_pos
+  
   j update_pointer_piece
  
  check_left:
   li $t3, 'a'
   bne $t2, $t3, check_right
-  ble $s1, $zero, jump_to_keyboard
-  addi $s1, $s1, -1 # column -= 1
+  
+  # Store old piece position
+  move $s5, $s1
+  move $s6, $s2
+  
+  find_left_spot:
+    ble $s1, $zero, jump_to_keyboard # If col goes out of bounds don't do it
+    addi $s1, $s1, -1 # col -= 1
+    
+    move $a0, $s1 # column
+    move $a1, $s2 # row
+    jal get_tile_number
+    
+    bne $s3, $zero, find_left_spot
   
   addi $a0, $s1, 1 # column
   addi $a1, $s2, 0 # row
   jal update_board_at_pos
   
-  move $a0, $s1
+  # Erase old piece position
+  move $a0, $s5
+  move $a1, $s6
+  jal update_board_at_pos
+  
   j update_pointer_piece
   
   
@@ -423,10 +493,28 @@
   lw $t4, GRID_ROWS
   addi $t4, $t4, -1
   bge $s1, $t4, jump_to_keyboard
-  addi $s1, $s1, 1 # column += 1
+  
+  # Store old piece position
+  move $s5, $s1
+  move $s6, $s2
+  
+  find_right_spot:
+    bge $s1, $t4, jump_to_keyboard # If col goes out of bounds don't juggle the piece out of bounds
+    addi $s1, $s1, 1 # col += 1
+    
+    move $a0, $s1      # column
+    move $a1, $s2      # row
+    jal get_tile_number
+    
+    bne $s3, $zero, find_right_spot
   
   addi $a0, $s1, -1 # column
   addi $a1, $s2, 0 # row
+  jal update_board_at_pos
+  
+  # Erase old piece position
+  move $a0, $s5
+  move $a1, $s6
   jal update_board_at_pos
   
   li $a1, 0
@@ -453,7 +541,7 @@
   get_color_p1: # Calculated!
    lw $a2, PIECE_COLOR_P1
    j update_piece_paint
-  get_color_p2: # Poorly...
+  get_color_p2: # Brilliantly...
    lw $a2, PIECE_COLOR_P2
    j update_piece_paint
   
@@ -471,13 +559,84 @@
   move $a1, $s2
   move $a2, $s0
   jal get_tile_number
-  bne, $s3, 0, jump_to_keyboard #don't set tile if not empty
+  bne, $s3, 0, jump_to_keyboard # don't set tile if not empty
   
   jal set_tile_number
   jal update_board_at_pos
   
  
- check_win: # Check For Win. Check Vertical, Horizontal, Right-Left Diagonals, and Left-Right Diagonals
+ check_win:
+  # (dcol, drow) for each axis. $s1 = col, $s2 = row of the piece just placed
+  li $a2, 1          # horizontal
+  li $a3, 0
+  jal check_axis
+  beq $v0, 1, player_wins
+
+  li $a2, 0          # vertical
+  li $a3, 1
+  jal check_axis
+  beq $v0, 1, player_wins
+
+  li $a2, 1          # diagonal \
+  li $a3, 1
+  jal check_axis
+  beq $v0, 1, player_wins
+
+  li $a2, 1          # diagonal /
+  li $a3, -1
+  jal check_axis
+  beq $v0, 1, player_wins
+  j switch_players# no win: fall into switch_players
+
+# check_axis: $a2 = dcol, $a3 = drow. Returns $v0 = 1 if 5+ in a row on this axis
+check_axis:
+  addi $sp, $sp, -4
+  sw $ra, 0($sp)
+  li $t8, 1                  # count starts at 1: the piece we just placed
+
+  # walk in the + direction
+  move $t3, $s1              # col
+  move $t4, $s2              # row
+ walk_forward:
+  add $t3, $t3, $a2
+  add $t4, $t4, $a3
+  blt $t3, 0, walk_back_start     # out of bounds: stop this direction
+  blt $t4, 0, walk_back_start
+  bge $t3, 15, walk_back_start
+  bge $t4, 15, walk_back_start
+  move $a0, $t3
+  move $a1, $t4
+  jal get_tile_number             # tile -> $s3
+  bne $s3, $s0, walk_back_start   # empty or opponent: stop this direction
+  addi $t8, $t8, 1
+  j walk_forward
+
+  # walk in the - direction
+ walk_back_start:
+  move $t3, $s1
+  move $t4, $s2
+ walk_backward:
+  sub $t3, $t3, $a2
+  sub $t4, $t4, $a3
+  blt $t3, 0, count_done
+  blt $t4, 0, count_done
+  bge $t3, 15, count_done
+  bge $t4, 15, count_done
+  move $a0, $t3
+  move $a1, $t4
+  jal get_tile_number
+  bne $s3, $s0, count_done
+  addi $t8, $t8, 1
+  j walk_backward
+
+ count_done:
+  li $v0, 0
+  blt $t8, 5, axis_return
+  li $v0, 1
+ axis_return:
+  lw $ra, 0($sp)
+  addi $sp, $sp, 4
+  jr $ra # Check For Win. Check Vertical, Horizontal, Right-Left Diagonals, and Left-Right Diagonals
  
  switch_players: # Switch Players After Check Win, Then End Turn. Think a Speed-Bump
   li $t0, 1 # <= 1
@@ -510,9 +669,17 @@
  # 1) Get Current Piece
  # 2) Check Horizontal, Diagonal, and Vertical Both Directions in 4 Functions.
  #    If Any Have >= 5 In a Row, Game Is Won For That Player.
- simulate_win: 
- 
+player_wins:
+  # TODO: show "Player $s0 wins" (syscall 4 to the console is the easy version)
  wait_for_keyboard_after_win:
+  lui $t0, 0xFFFF
+  lw $t1, 0($t0)
+  andi $t1, $t1, 1
+  beq $t1, $zero, wait_for_keyboard_after_win
+  lb $t2, 4($t0)
+  li $t3, 'r'
+  beq $t2, $t3, func_restart_game     # you already wrote this
+  j wait_for_keyboard_after_win
  
  # Restart Function, Press 'r'
  func_restart_game: 
@@ -528,44 +695,11 @@
    
   clear_done:
    jal update_board
-   j main # This Finishes After GTA 6's Release
+   j main 
  
- # Smart, Neccesary...and Dangerous
+ 
  end_program: 
   li $v0, 10 
   syscall # A Force of Nature
  
-  
- # This section has its own entrance music. u cant hear it. its like john cena.
- 
- # Idea: Dark Mode. 
- 
- # Idea: Flip Board?
- 
- # I don't leave comments. I leave legacies.
- 
- # ====
- # Banana Theory: Everything in the world is a banana. There is evidence the Universe itself is shaped as a banana; the molecues inside and planets all represent micro-atoms, which, in planck scale, do not form straight lines, but rather crescent shaped curvature. This is a law that compares in scale to Newton's, Hooke's, and Kepler's Laws
- # Gravity, Eletromagnetism, and strong and weak forces are merely the result of sub-atomic bananas interlocking, peeling, and bruising among each other. A black hole, for instance, is a region in space where bananas are mashed so densely even light cannot escape the peel.
- # To Add Onto this, 60% of human's DNA is identical to that of a banana. Evolutionary Biologist Attribute this to a Common Ancestor, However, the Pan-Banana Model Argues the Opposite: Humans are merely bi-pedal transport systems engineered with banana DNA to spread potasium across the globe.
- # The mitochandria, is often called "the powerhouse of the cell". Under high-powered eletron microscopes, these mitochondia are distinctly bean, or banana-shaped, proving life itself is powered by microscopic bananas.
- # Bananas Disguise Themslves as a Unique Fruit, But Are Actually In the Family of True Berries. Maybe They're Hiding a Secret About Their True Origin...
- # Across human civilization and various cultures, the banana has become an ultimate unit of measurement: "banana of scale". This isn't an internet joke; this is the subconcious recognition of the fundemental truth of how bananas are the only accurate unit of measurement because everything else is already made out of bananas.
- # There may be finite timelines where humans survive, with as time going on, there are less and less timelines where we actually survive. Take Nuclear Bombs, for Instance. There are less and less timelines where humans are still going, ramping up to the 1950's where true nuclear powers form. This all leads up to now. You see wars, Soveit Union Falling, Iran War, Advance of AI, Smartphones. All the Other Timelines are Extinguished, Leading to the Inevitable: the Only timeline possible is one where ridiculous and bizare things are to happen. 
- # This therefore is visualized in a banana, where as you open the peel, you see more of the inside of the fruit, the non-viable seeds, and its pale inner core, when biting into it. It's a matter of time until the fruit is no more... 
- # End of Banana Theory. Best theory imaginable.
- # ====
- 
- # Here be Dragons. (These are actually scaley, fire-breathing lizards with the empathy of housecats. With negative impulse control. and everytime a fire is started it is purely accidental. it's just they have a hiccup or a small burp and it can burn someone's eyebrow off mystically...hence why they take a 300-year recovery of depression by taking a power-nap)
- 
- # More Ideas To Be Added By Graydom Isom <= Senior Dev
- 
- # Maybe Benjamin Bruns <= Duct Tape Warrior :)
- 
- # And Caleb Lewis Will Make Claude 2.0 <=
- 
- # Final Step: Put This On LinkedIn Homepage
- 
- # Other Idea: "Hard Mode." Hard-vard is Still Cooking Up Database Research. Or... Dad-abase Research! (Get it?? Get It..?)
- 
- 
+  # End of Assembly Project! 
