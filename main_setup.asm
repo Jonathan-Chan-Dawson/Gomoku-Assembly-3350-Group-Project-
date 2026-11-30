@@ -299,6 +299,7 @@
  draw_empty_piece:
    li   $t7, 15 # grid spacing
    lw $t9, LINE_COLOR # line color
+   lw $t8, BOARD_COLOR # board color
    mul  $t0, $a0, $t7
    addi $t0, $t0, 22 # ux = 15*col + 22
    mul  $t1, $a1, $t7
@@ -321,26 +322,47 @@
      li $t7, 0
      
      emptyPieceCol:
-       bgt $t7, 10, endEmptyPieceCol
-       
+       bgt $t7, 10, endEmptyPieceRow
+
+       # current pixel x = startX + col
+       add $t3, $t0, $t7
+
+       # current pixel y = startY + row
+       add $t4, $t1, $t5
+
+       # skip if outside board bounds [22,232]
+       blt $t3, 22, skipPixel
+       blt $t4, 22, skipPixel
+       bgt $t3, 232, skipPixel
+       bgt $t4, 232, skipPixel
+
        beq $t7, 5, gridColor
        beq $t5, 5, gridColor
-       
+
        sw $a2, 0($t6)
+       j endEmptyPieceCol
+
+     skipPixel:
+       sw $t8, 0($t6)
+       j endEmptyPieceCol
+       
+     endEmptyPieceCol:
        addi $t6, $t6, 4
        addi $t7, $t7, 1 # Loop invariant
        j emptyPieceCol
      
-     endEmptyPieceCol:
+     endEmptyPieceRow:
        addi $t2, $t2, 1024 # Next row from left edge
        addi $t5, $t5, 1 # Add to row count
        j emptyPieceRow
        
      gridColor:
        sw $t9, 0($t6)
-       addi $t6, $t6, 4
-       addi $t7, $t7, 1 # Loop invariant
-       j emptyPieceCol
+       j endEmptyPieceCol
+       
+     backColor:
+       sw $t8, 0($t6)
+       j endEmptyPieceCol
    
    endDrawEmptyPiece:
      jr $ra
