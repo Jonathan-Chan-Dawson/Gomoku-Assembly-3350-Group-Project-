@@ -800,15 +800,15 @@ player_wins:
     beq $t5, $t7, drawHorizontal
     
     # Vertical (cols are eq)
-    #beq $t4, $t6, drawVertical
+    beq $t4, $t6, drawVertical
     
     # Diagonal TL --> BR \
     sub $t0, $t6, $t4
     sub $t1, $t7, $t5
-    #beq $t0, $t1, drawDiagonalTLBR
+    beq $t0, $t1, drawDiagonalTLBR
     
     # Else Diagonal BL --> TR /
-    #j drawDiagonalBLTR
+    j drawDiagonalBLTR
     
     drawHorizontal:
       bgt $t4, $t6, drawDone
@@ -822,8 +822,55 @@ player_wins:
       
       sw $t9, 0($t0)
       
-      addi $t4, $t4, 1
+      addi $t4, $t4, 1 # increment right
       j drawHorizontal
+      
+    drawVertical:
+      bgt $t5, $t7, drawDone
+      lw $t9, WIN_COLOR
+      lw $t0, BOARD_START
+      sll $t1, $t5, 10 # row
+      sll $t2, $t4, 2 # col
+      
+      addu $t0, $t0, $t1
+      addu $t0, $t0, $t2
+      
+      sw $t9, 0($t0)
+      
+      addi $t5, $t5, 1 # increment down
+      j drawVertical
+      
+    drawDiagonalTLBR:
+      bgt $t4, $t6, drawDone
+      lw $t9, WIN_COLOR
+      lw $t0, BOARD_START
+      sll $t1, $t5, 10 # row
+      sll $t2, $t4, 2 # col
+      
+      addu $t0, $t0, $t1
+      addu $t0, $t0, $t2
+      
+      sw $t9, 0($t0)
+      
+      addi $t4, $t4, 1 # increment down
+      addi $t5, $t5, 1 # increment right
+      j drawDiagonalTLBR
+      
+    drawDiagonalBLTR:
+      bgt $t4, $t6, drawDone
+      lw $t9, WIN_COLOR
+      lw $t0, BOARD_START
+      sll $t1, $t5, 10 # row
+      sll $t2, $t4, 2 # col
+      
+      addu $t0, $t0, $t1
+      addu $t0, $t0, $t2
+      
+      sw $t9, 0($t0)
+      
+      addi $t4, $t4, 1 # increment up
+      addi $t5, $t5, -1 # increment right
+      j drawDiagonalBLTR
       
     drawDone:
       jr $ra
