@@ -433,7 +433,7 @@
   
   # Collision checking
   find_up_spot:
-    ble $s2, $zero, jump_to_keyboard # If row goes out of bounds don't do it
+    ble $s2, $zero, restore_position # If row goes out of bounds don't do it
     addi $s2, $s2, -1 # row -= 1
     
     move $a0, $s1      # column
@@ -465,7 +465,7 @@
   move $s6, $s2
   
   find_down_spot:
-    bge $s2, $t4, jump_to_keyboard # If row goes out of bounds don't do it
+    bge $s2, $t4, restore_position # If row goes out of bounds don't do it
     addi $s2, $s2, 1 # row += 1
     
     move $a0, $s1      # column
@@ -494,7 +494,7 @@
   move $s6, $s2
   
   find_left_spot:
-    ble $s1, $zero, jump_to_keyboard # If col goes out of bounds don't do it
+    ble $s1, $zero, restore_position # If col goes out of bounds don't do it
     addi $s1, $s1, -1 # col -= 1
     
     move $a0, $s1 # column
@@ -527,7 +527,7 @@
   move $s6, $s2
   
   find_right_spot:
-    bge $s1, $t4, jump_to_keyboard # If col goes out of bounds don't juggle the piece out of bounds
+    bge $s1, $t4, restore_position # If col goes out of bounds move it back
     addi $s1, $s1, 1 # col += 1
     
     move $a0, $s1      # column
@@ -548,6 +548,12 @@
   li $a1, 0
   j update_pointer_piece 
   
+  restore_position:
+    move $s1, $s5
+    move $s2, $s6
+
+    j jump_to_keyboard
+      
  check_space: # Move to Insert Piece
   li $t3, ' '
   bne $t2, $t3, check_restart
