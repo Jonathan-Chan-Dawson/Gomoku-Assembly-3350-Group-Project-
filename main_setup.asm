@@ -45,9 +45,9 @@
  main: 
 
  # GET THE S VALUES
-  lw $s0, current_player
-  lw $s1, player_col_start
-  lw $s2, player_row_start
+  lw $s0, current_player # Tracks and Saves Current Player
+  lw $s1, player_col_start # Saves Player Column
+  lw $s2, player_row_start # Saves Player Row
  
   li $s3, 0 # Unknown Tile Number
   la $s4, GOMOKU_GRID # The 15 * 15 array. 0 = no piece, 1 = P1, 2 = P2
@@ -311,6 +311,8 @@
    addi $t0, $t0, 22 # ux = 15*col + 22
    mul  $t1, $a1, $t7
    addi $t1, $t1, 22 # uy = 15*row + 22
+   
+   #Circle Fomula: (x starts at xc - r, xc is r)
    
    subi $t0, $t0, 5
    subi $t1, $t1, 5
