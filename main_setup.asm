@@ -7,14 +7,12 @@
 
 # Notes: Use t For Temporary, a For Into-Functions, v for syscalls
  .data
- BOARD_START: .word 0x10040000 # start in top left corner
- imageBuffer: .space 0x80000 # allocate space for 512 x 256 x 4 (each pixel is stored with a word)
- BOARD_COLOR: .word 0x00E8D3A8 # light tan board color
- LINE_COLOR: .word 0x004A3B2A # darker grid color
+ BOARD_START: .word 0x10040000 # start in top left corner of heap
+ imageBuffer: .space 0x80000 # allocate space for 256 x 256 x 4 (each pixel is stored with a word) + 40000 for where our board starts in memory
+ BOARD_COLOR: .word 0x00E8D3A8 # light tan
+ LINE_COLOR: .word 0x004A3B2A # darker grid line color
  
  # Grid
- GRID_X: .word 50 # Start X
- GRID_Y: .word 50 # Start Y
  GRID_ROWS: .word 15 # Number Rows. Note: Space Lines 8 Pixels Between
  GRID_COLUMNS: .word 15 # Number Columns. Note: Each Pixel is 8 In Between, Space Lines 8 Pixels Between
   
@@ -28,10 +26,10 @@
   
  # Variables
  current_player: .word 1
- player_col_start: .word 7 # Middle.
- player_row_start: .word 7 # Middle.
+ player_col_start: .word 7 # Middle
+ player_row_start: .word 7 # Middle
  
- # Win storage
+ # Endpoint tracking for winning tiles
  WIN_START_COL: .word 0
  WIN_START_ROW: .word 0
  WIN_END_COL: .word 0
@@ -54,15 +52,6 @@
   jal drawBoard # <= All Good 
   j game_loop # Enter Game Loop
   
-  #jal drawBoard
-  #li $a0, 7
-  #li $a1, 7
-  #li $a2, 0x00DD550C # Auburn Orange
-  #jal paint_piece
-  #li $a0, 7
-  #li $a1, 8
-  #li $a2, 0x000C2340 # Auburn Navy
-  #jal paint_piece
   li $v0, 10
   syscall
 
@@ -72,64 +61,64 @@
 # Fill 512x512 Bitmap display with brown
 # Unit width x height is 2 x 2
 # Start is at 0x10040000 on the heap
-# Draw grid lines from (22, 22) to (232, 232) with 14 pixels between each grid line
+# Draw grid lines from (22, 22) to (232, 232)
 # DRAW BOARD ------------------------------------------------------------
 
  drawBoard:
-   lw $t4, BOARD_COLOR       # background color
-   lw $t7, LINE_COLOR        # grid line color
+   lw $t4, BOARD_COLOR
+   lw $t7, LINE_COLOR
    lw $t0, BOARD_START
-   li $t1, 0                # y = 0
+   li $t1, 0 # y = 0
 
    drawRow:
-     bge $t1, 256, drawExit
+     bge $t1, 256, drawExit # if y >= 256, then exit
      lw $t0, BOARD_START
-     sll $t3, $t1, 10        # y * 1024 bytes per row
-     add $t0, $t0, $t3       # row starting address
+     sll $t3, $t1, 10 # y * 1024 bytes per row, (256 pixels * 4 bytes per word)
+     add $t0, $t0, $t3 # Row starting address. Board_start + current y
 
-     # Per-row flags, computed once per row instead of once per pixel
-     li $t8, 0               # $t8 = 1 if this row is a horizontal line
-     li $t9, 0               # $t9 = 1 if this row is inside the grid's y range
+     # Abnormal cases
+     li $t8, 0 # $t8 = 1 if row is horizontal grid line
+     li $t9, 0 # $t9 = 1 if this row is inside the grid's y range (22-232)
      
-     # early exit
-     blt $t1, 22, rowFlagsDone # y < 22 outside grid range
-     bgt $t1, 232, rowFlagsDone # y > 232 outside grid range
+     # Early exits
+     blt $t1, 22, rowDone # y < 22 outside grid range
+     bgt $t1, 232, rowDone # y > 232 outside grid range
      
-     li $t9, 1
+     li $t9, 1 # If this is reached it's inside range
      addi $t5, $t1, -22
      rem  $t6, $t5, 15
-     seq  $t8, $t6, 0        # 1 if (y-22) % 15 == 0
+     seq  $t8, $t6, 0 # $t8 is 1 if (y-22) % 15 == 0
      
-   rowFlagsDone:
-     li $t2, 0               # x = 0
+   rowDone:
+     li $t2, 0 # x = 0
 
      drawCol:
-       bge $t2, 256, nextRow
+       bge $t2, 256, nextRow # if x >= 256, then nextRow
        
-       # not a grid line
-       move $t3, $t4         # brown
-       beq $t9, $zero, paintBoard       # paint brown if outside of range
-       blt $t2, 22, paintBoard   # x < 22 --> paint brown
-       bgt $t2, 232, paintBoard   # x > 232 --> paint brown
+       # Not a grid line
+       move $t3, $t4 # BOARD_COLOR
+       beq $t9, $zero, paintBoard # y < 22 or y > 232 paint BOARD_COLOR
+       blt $t2, 22, paintBoard # x < 22 --> paint BOARD_COLOR
+       bgt $t2, 232, paintBoard # x > 232 --> paint BOARD_COLOR
        
        # grid line
-       bne $t8, $zero, useLine     # horizontal line row -> line color
+       bne $t8, $zero, useLine # if horizontal line row then use grid line color
        addi $t5, $t2, -22
        rem  $t6, $t5, 15
-       bne $t6, $zero, paintBoard      # if x - 22 % 15 == 0 then grid line
+       bne $t6, $zero, paintBoard # keep BOARD_COLOR if column is not a vertical grid line
      useLine:
-       move $t3, $t7         # line color
+       move $t3, $t7
 
      paintBoard:
-       sw  $t3, 0($t0)
+       sw  $t3, 0($t0) # paint pixel
 
-       addi $t2, $t2, 1
-       addi $t0, $t0, 4
-       j drawCol
+       addi $t2, $t2, 1 # Increment x
+       addi $t0, $t0, 4 # Increment current painting pixel by 1 word
+       j drawCol # Loop back to draw the next column
 
      nextRow:
-       addi $t1, $t1, 1
-       j drawRow
+       addi $t1, $t1, 1 # Increment y
+       j drawRow # Loop to the next row
 
    drawExit:
      jr $ra
@@ -259,33 +248,34 @@
 # DRAW PIECE ----------------------------------------------------------------------------
  
  paint_piece:
-   li   $t7, 15 # grid spacing
+   li   $t7, 15 # Space between each grid space
    mul  $t0, $a0, $t7
    addi $t0, $t0, 22 # ux = 15*col + 22
    mul  $t1, $a1, $t7
    addi $t1, $t1, 22 # uy = 15*row + 22
    
+   # Place t0 and t1 at top left corner
    subi $t0, $t0, 5
    subi $t1, $t1, 5
    
    lw $t2, BOARD_START
-   sll $t3, $t1, 10 # uy * 1024 (256 * 4 bytes per row)
+   sll $t3, $t1, 10 # uy * 1024 (256 pixels * 4 bytes per row)
    sll $t4, $t0, 2 # ux * 4 (4 bytes per pixel)
    addu $t2, $t2, $t3 # Board start + y pixel
-   addu $t2, $t2, $t4 # finds top-left corner of piece
+   addu $t2, $t2, $t4 # Adds x value to find memory address of top left corner
    
    li $t5, 0 # y = 0
    
    pieceRow:
      bgt $t5, 10, endDrawPiece
-     move $t6, $t2 
-     li $t7, 0
+     move $t6, $t2 # set memory to start of row
+     li $t7, 0 # x = 0
      
      pieceCol:
        bgt $t7, 10, endPieceCol
        sw $a2, 0($t6)
-       addi $t6, $t6, 4
-       addi $t7, $t7, 1 # Loop invariant
+       addi $t6, $t6, 4 # increment memory address
+       addi $t7, $t7, 1 # x += 1
        j pieceCol
      
      endPieceCol:
@@ -756,7 +746,6 @@
  # 2) Check Horizontal, Diagonal, and Vertical Both Directions in 4 Functions.
  #    If Any Have >= 5 In a Row, Game Is Won For That Player.
 player_wins:
-  # TODO: show "Player $s0 wins" (syscall 4 to the console is the easy version)
   jal draw_win_line
  wait_for_keyboard_after_win:
   lui $t0, 0xFFFF
@@ -820,7 +809,9 @@ player_wins:
       addu $t0, $t0, $t1
       addu $t0, $t0, $t2
       
+      sw $t9, -1024($t0)
       sw $t9, 0($t0)
+      sw $t9, 1024($t0)
       
       addi $t4, $t4, 1 # increment right
       j drawHorizontal
@@ -835,7 +826,9 @@ player_wins:
       addu $t0, $t0, $t1
       addu $t0, $t0, $t2
       
+      sw $t9, -4($t0)
       sw $t9, 0($t0)
+      sw $t9, 4($t0)
       
       addi $t5, $t5, 1 # increment down
       j drawVertical
@@ -851,6 +844,9 @@ player_wins:
       addu $t0, $t0, $t2
       
       sw $t9, 0($t0)
+      sw $t9, 4($t0)
+      sw $t9, 1024($t0)
+      sw $t9, 1028($t0)
       
       addi $t4, $t4, 1 # increment down
       addi $t5, $t5, 1 # increment right
@@ -867,6 +863,9 @@ player_wins:
       addu $t0, $t0, $t2
       
       sw $t9, 0($t0)
+      sw $t9, -1024($t0)
+      sw $t9, 4($t0)
+      sw $t9, -1020($t0)
       
       addi $t4, $t4, 1 # increment up
       addi $t5, $t5, -1 # increment right
