@@ -30,6 +30,14 @@
  current_player: .word 1
  player_col_start: .word 7 # Middle.
  player_row_start: .word 7 # Middle.
+ 
+ # Win storage
+ WIN_START_COL: .word 0
+ WIN_START_ROW: .word 0
+ WIN_END_COL: .word 0
+ WIN_END_ROW: .word 0
+ 
+ WIN_COLOR: .word 0x0022FF22 # green
   
  .text
  .globl main
@@ -624,9 +632,18 @@
 
 # check_axis: $a2 = dcol, $a3 = drow. Returns $v0 = 1 if 5+ in a row on this axis
  check_axis:
-  addi $sp, $sp, -4
+  addi $sp, $sp, -16
   sw $ra, 0($sp)
+  sw $s5, 4($sp)
+  sw $s6, 8($sp)
+  sw $s7, 12($sp)
   li $t8, 1                  # count starts at 1: the piece we just placed
+  
+  move $s5, $s1 # Winning start col
+  move $s6, $s2 # Winning start row
+  
+  move $s7, $s1 # Winning end col
+  move $t9, $s2 # Winning end row
 
   # walk in the + direction
   move $t3, $s1              # col
@@ -643,6 +660,11 @@
   jal get_tile_number             # tile -> $s3
   bne $s3, $s0, walk_back_start   # empty or opponent: stop this direction
   addi $t8, $t8, 1
+  
+  # Update end piece positions
+  move $s7, $t3 
+  move $t9, $t4
+  
   j walk_forward
 
   # walk in the - direction
@@ -661,15 +683,45 @@
   jal get_tile_number
   bne $s3, $s0, count_done
   addi $t8, $t8, 1
+  
+  # Update end piece positions
+  move $s5, $t3
+  move $s6, $t4
+  
   j walk_backward
 
  count_done:
   li $v0, 0
   blt $t8, 5, axis_return
   li $v0, 1
+  
+  # Store the positions
+  
+  # Ensure start_col <= end_col
+
+  ble $s5, $s7, endpoints_ok
+
+  # swap columns
+  move $t0, $s5
+  move $s5, $s7
+  move $s7, $t0
+
+  # swap rows
+  move $t0, $s6
+  move $s6, $t9
+  move $t9, $t0
+  endpoints_ok:
+    sw $s5, WIN_START_COL
+    sw $s6, WIN_START_ROW
+    sw $s7, WIN_END_COL
+    sw $t9, WIN_END_ROW
+  
  axis_return:
   lw $ra, 0($sp)
-  addi $sp, $sp, 4
+  lw $s5, 4($sp)
+  lw $s6, 8($sp)
+  lw $s7, 12($sp)
+  addi $sp, $sp, 16
   jr $ra # Check For Win. Check Vertical, Horizontal, Right-Left Diagonals, and Left-Right Diagonals
  
  switch_players: # Switch Players After Check Win, Then End Turn. Think a Speed-Bump
@@ -705,6 +757,7 @@
  #    If Any Have >= 5 In a Row, Game Is Won For That Player.
 player_wins:
   # TODO: show "Player $s0 wins" (syscall 4 to the console is the easy version)
+  jal draw_win_line
  wait_for_keyboard_after_win:
   lui $t0, 0xFFFF
   lw $t1, 0($t0)
@@ -714,6 +767,66 @@ player_wins:
   li $t3, 'r'
   beq $t2, $t3, func_restart_game     # you already wrote this
   j wait_for_keyboard_after_win
+  
+  # draw_win_line ----------------------------------------------------------------------
+  # Draws winning line in bright green from (win_start_row, win_start_col) to (win_end_row, win_end_col)
+  # ------------------------------------------------------------------------------------
+  
+  draw_win_line:
+    lw $t0, WIN_START_COL
+    lw $t1, WIN_START_ROW
+    lw $t2, WIN_END_COL
+    lw $t3, WIN_END_ROW
+    
+    # Find 256x256 coordinates of each instead of 15x15 (col*15 + 22)
+    li $t8, 15
+    multu $t0, $t8
+    mflo $t4
+    addi $t4, $t4, 22
+    
+    mult $t1, $t8
+    mflo $t5
+    addi $t5, $t5, 22
+    
+    mult $t2, $t8
+    mflo $t6
+    addi $t6, $t6, 22
+    
+    mult $t3, $t8
+    mflo $t7
+    addi $t7, $t7, 22
+    
+    # Horizontal (rows are eq)
+    beq $t5, $t7, drawHorizontal
+    
+    # Vertical (cols are eq)
+    #beq $t4, $t6, drawVertical
+    
+    # Diagonal TL --> BR \
+    sub $t0, $t6, $t4
+    sub $t1, $t7, $t5
+    #beq $t0, $t1, drawDiagonalTLBR
+    
+    # Else Diagonal BL --> TR /
+    #j drawDiagonalBLTR
+    
+    drawHorizontal:
+      bgt $t4, $t6, drawDone
+      lw $t9, WIN_COLOR
+      lw $t0, BOARD_START
+      sll $t1, $t5, 10 # row
+      sll $t2, $t4, 2 # col
+      
+      addu $t0, $t0, $t1
+      addu $t0, $t0, $t2
+      
+      sw $t9, 0($t0)
+      
+      addi $t4, $t4, 1
+      j drawHorizontal
+      
+    drawDone:
+      jr $ra
  
  # Restart Function, Press 'r'
  func_restart_game: 
@@ -729,7 +842,7 @@ player_wins:
    
   clear_done:
    jal update_board
-   j main 
+   j main
  
  # Ends The Program, Right Timeline.
  end_program: 
