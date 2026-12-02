@@ -18,7 +18,7 @@
   
  # Pieces
  PIECE_COLOR_P1: .word 0x00FFA500 # Orange Piece For Player 1
- PIECE_COLOR_P2: .word 0x00000080 # Navy Blue Piece For Player 2 (The Computer AI)
+ PIECE_COLOR_P2: .word 0x00000070 # Navy Blue Piece For Player 2 (The Computer AI)
   
  # Array
  .align 2 # Used Since Last Element Was Word
@@ -26,6 +26,7 @@
   
  # Variables
  current_player: .word 1
+ current_mode: .word 1 # A Mysterious Mode... (It has its Merits)
  player_col_start: .word 7 # Middle
  player_row_start: .word 7 # Middle
  
@@ -47,8 +48,10 @@
   lw $s1, player_col_start # Saves Player Column
   lw $s2, player_row_start # Saves Player Row
  
-  li $s3, 0 # Unknown Tile Number
+  li $s3, 0 # Your Current Pointer Tile Number (Up to 225) Used For Colors Only
   la $s4, GOMOKU_GRID # The 15 * 15 array. 0 = no piece, 1 = P1, 2 = P2
+
+  
   jal drawBoard # <= All Good 
   j game_loop # Enter Game Loop
   
@@ -139,7 +142,7 @@
   
   check_row_loop:
    # start of loop
-   # jal update_board_at_pos
+   jal update_board_at_pos
    
    lw $t0, GRID_ROWS
        
@@ -245,46 +248,74 @@
 # DRAW PIECE ----------------------------------------------------------------------------
 # Draws a rectangular piece at ($a0, $a1) == (x, y) of size 10x10
 # a2 holds the piece color
+# a3 is 1 for border
 # DRAW PIECE ----------------------------------------------------------------------------
  
- paint_piece:
-   li   $t7, 15 # Space between each grid space
-   mul  $t0, $a0, $t7
-   addi $t0, $t0, 22 # ux = 15*col + 22
-   mul  $t1, $a1, $t7
-   addi $t1, $t1, 22 # uy = 15*row + 22
-   
-   # Place t0 and t1 at top left corner
-   subi $t0, $t0, 5
-   subi $t1, $t1, 5
-   
-   lw $t2, BOARD_START
-   sll $t3, $t1, 10 # uy * 1024 (256 pixels * 4 bytes per row)
-   sll $t4, $t0, 2 # ux * 4 (4 bytes per pixel)
-   addu $t2, $t2, $t3 # Board start + y pixel
-   addu $t2, $t2, $t4 # Adds x value to find memory address of top left corner
-   
-   li $t5, 0 # y = 0
-   
-   pieceRow:
-     bgt $t5, 10, endDrawPiece
-     move $t6, $t2 # set memory to start of row
-     li $t7, 0 # x = 0
-     
-     pieceCol:
-       bgt $t7, 10, endPieceCol
-       sw $a2, 0($t6)
-       addi $t6, $t6, 4 # increment memory address
-       addi $t7, $t7, 1 # x += 1
-       j pieceCol
-     
-     endPieceCol:
-       addi $t2, $t2, 1024 # Next row from left edge
-       addi $t5, $t5, 1 # Add to row count
-       j pieceRow
-   
-   endDrawPiece:
-     jr $ra
+ # DRAW PIECE ----------------------------------------------------------------------------
+# Draws a circular piece at ($a0, $a1) == (x, y) of diameter 11 (radius 5)
+# a2 holds the piece color
+# a3 is 1 for border
+# DRAW PIECE ----------------------------------------------------------------------------
+
+paint_piece:
+  li $t7, 15 # Space between each grid space
+  mul $t0, $a0, $t7
+  addi $t0, $t0, 22 # ux = 15*col + 22
+  mul $t1, $a1, $t7
+  addi $t1, $t1, 22 # uy = 15*row + 22
+
+  # Place t0 and t1 at top left corner
+  subi $t0, $t0, 5
+  subi $t1, $t1, 5
+  
+  lw $t2, BOARD_START
+  sll $t3, $t1, 10 # uy * 1024 (256 pixels * 4 bytes per row)
+  sll $t4, $t0, 2 # ux * 4 (4 bytes per pixel)
+  addu $t2, $t2, $t3 # Board start + y pixel
+  addu $t2, $t2, $t4 # Memory address of top left corner
+  
+  li $t5, 0 # y = 0
+  
+  pieceRow:
+    bgt $t5, 10, endDrawPiece
+    move $t6, $t2 # Set memory to start of row
+    li $t7, 0 # x = 0
+    
+    pieceCol:
+      bgt $t7, 10, endPieceCol
+      
+      # Calculate squared distance from center (5, 5): d^2 = (x - 5)^2 + (y - 5)^2
+      subi $t8, $t7, 5 # dx = x - 5
+      mul  $t8, $t8, $t8 # dx^2
+      subi $t9, $t5, 5 # dy = y - 5
+      mul $t9, $t9, $t9 # dy^2
+      add  $t8, $t8, $t9 # d^2 = dx^2 + dy^2
+      
+      bgt  $t8, 25, nextPixel # Outside circle (r^2 > 25), skip pixel
+      
+      bne  $a3, 1, drawFill # If a3 != 1, draw normal fill color
+      blt  $t8, 16, drawFill # Inside inner radius (r^2 < 16), draw fill color
+      
+      # Draw border pixel (16 <= d^2 <= 25)
+      li $t9, 0x00000000  # Black border (change if needs)
+      sw $t9, 0($t6)
+      j nextPixel
+      
+    drawFill:
+      sw $a2, 0($t6) # Draw piece color
+      
+    nextPixel:
+      addi $t6, $t6, 4 # Increment memory address
+      addi $t7, $t7, 1 # x += 1
+      j pieceCol
+    
+    endPieceCol:
+      addi $t2, $t2, 1024 # Next row from left edge
+      addi $t5, $t5, 1 # y += 1
+      j pieceRow
+  
+  endDrawPiece:
+    jr $ra
 
  
  # DRAW EMPTY PIECE ------------------------------------------
@@ -294,7 +325,7 @@
  # -----------------------------------------------------------------
  
  draw_empty_piece:
-   li   $t7, 15 # grid spacing
+   li $t7, 15 # grid spacing
    lw $t9, LINE_COLOR # line color
    lw $t8, BOARD_COLOR # board color
    mul  $t0, $a0, $t7
@@ -411,7 +442,7 @@
     bnez $s3, findStart
   
   startFound:
-    jal update_board
+    jal update_board_at_pos
     j update_pointer_piece
 
  wait_for_keyboard: 
@@ -434,26 +465,29 @@
   move $s6, $s2
   
   # Collision checking
-  find_up_spot:
+   find_up_spot:
     ble $s2, $zero, restore_position # If row goes out of bounds don't do it
     addi $s2, $s2, -1 # row -= 1
     
-    move $a0, $s1      # column
-    move $a1, $s2      # row
+    move $a0, $s1 # column
+    move $a1, $s2 # row
     jal get_tile_number
     
+    lw $t5, current_mode
+    beq $t5, 1, end_find_up_spot
     bne $s3, $zero, find_up_spot
-  
-  addi $a0, $s1, 0 # column
-  addi $a1, $s2, 1 # row
-  jal update_board_at_pos
+    
+   end_find_up_spot:
+    addi $a0, $s1, 0 # column
+    addi $a1, $s2, 1 # row
+    jal update_board_at_pos # updates board at the last position
 
-  # Erase old piece position
-  move $a0, $s5
-  move $a1, $s6
-  jal update_board_at_pos
+    # Erase old piece position
+    move $a0, $s5
+    move $a1, $s6
+    jal update_board_at_pos
   
-  j update_pointer_piece
+    j update_pointer_piece
  
  check_down:
   li $t3, 's'
@@ -465,7 +499,7 @@
   # Store old piece position
   move $s5, $s1
   move $s6, $s2
-  
+   
   find_down_spot:
     bge $s2, $t4, restore_position # If row goes out of bounds don't do it
     addi $s2, $s2, 1 # row += 1
@@ -474,18 +508,22 @@
     move $a1, $s2      # row
     jal get_tile_number
     
+  
+    lw $t5, current_mode
+    beq $t5, 1, end_find_down_spot
     bne $s3, $zero, find_down_spot
+    
+   end_find_down_spot:
+    addi $a0, $s1, 0 # column
+    addi $a1, $s2, -1 # row
+    jal update_board_at_pos
   
-  addi $a0, $s1, 0 # column
-  addi $a1, $s2, -1 # row
-  jal update_board_at_pos
+    # Erase old piece position
+    move $a0, $s5
+    move $a1, $s6
+    jal update_board_at_pos
   
-  # Erase old piece position
-  move $a0, $s5
-  move $a1, $s6
-  jal update_board_at_pos
-  
-  j update_pointer_piece
+    j update_pointer_piece
  
  check_left:
   li $t3, 'a'
@@ -503,18 +541,21 @@
     move $a1, $s2 # row
     jal get_tile_number
     
+    lw $t5, current_mode
+    beq $t5, 1, end_find_left_spot
     bne $s3, $zero, find_left_spot
+    
+  end_find_left_spot:
+   addi $a0, $s1, 1 # column
+   addi $a1, $s2, 0 # row
+   jal update_board_at_pos
   
-  addi $a0, $s1, 1 # column
-  addi $a1, $s2, 0 # row
-  jal update_board_at_pos
+   # Erase old piece position
+   move $a0, $s5
+   move $a1, $s6
+   jal update_board_at_pos
   
-  # Erase old piece position
-  move $a0, $s5
-  move $a1, $s6
-  jal update_board_at_pos
-  
-  j update_pointer_piece
+   j update_pointer_piece
   
   
  check_right:
@@ -532,23 +573,26 @@
     bge $s1, $t4, restore_position # If col goes out of bounds move it back
     addi $s1, $s1, 1 # col += 1
     
-    move $a0, $s1      # column
-    move $a1, $s2      # row
+    move $a0, $s1 # column
+    move $a1, $s2 # row
     jal get_tile_number
     
+    lw $t5, current_mode
+    beq $t5, 1, end_find_right_spot
     bne $s3, $zero, find_right_spot
+    
+   end_find_right_spot:
+    addi $a0, $s1, -1 # column
+    addi $a1, $s2, 0 # row
+    jal update_board_at_pos
   
-  addi $a0, $s1, -1 # column
-  addi $a1, $s2, 0 # row
-  jal update_board_at_pos
+    # Erase old piece position
+    move $a0, $s5
+    move $a1, $s6
+    jal update_board_at_pos
   
-  # Erase old piece position
-  move $a0, $s5
-  move $a1, $s6
-  jal update_board_at_pos
-  
-  li $a1, 0
-  j update_pointer_piece 
+    li $a1, 0
+    j update_pointer_piece 
   
   restore_position:
     move $s1, $s5
@@ -563,9 +607,46 @@
  
  check_restart: # For the function I'll have it jump to restart
   li $t3, 'r'
-  bne $t2, $t3, jump_to_keyboard
+  bne $t2, $t3, check_change_mode
   j func_restart_game
  
+ check_change_mode:
+  li $t3, 'm'
+  bne $t2, $t3, jump_to_keyboard
+  
+  lw $t5, current_mode
+  beq $t5, 0, change_collisions_one
+  beq $t5, 1, change_collisions_zero
+  j end_change_collisions
+  
+  change_collisions_zero: # Crimson Tide
+    li $t5, 0
+    sw $t5, current_mode
+
+    li $t5, 0x00828A8F
+    sw $t5, BOARD_COLOR
+    li $t5, 0x009E1B32
+    sw $t5, PIECE_COLOR_P1
+    li $t5, 0x00FFFFFF
+    sw $t5, PIECE_COLOR_P2
+    j end_change_collisions
+
+  change_collisions_one: #Auburn Colors
+    li $t5, 1
+    sw $t5, current_mode
+    
+    li $t5, 0x00E8D3A8
+    sw $t5, BOARD_COLOR
+    li $t5, 0x00FFA500
+    sw $t5, PIECE_COLOR_P1
+    li $t5, 0x00000080
+    sw $t5, PIECE_COLOR_P2
+    j end_change_collisions
+  
+  end_change_collisions:
+   jal drawBoard
+   jal update_board
+   j update_pointer_piece
   
  
  # Just a Bit: Draw The Pointer Piece After Updating Board
@@ -586,7 +667,9 @@
    j update_piece_paint
   
   update_piece_paint:
+   li $a3, 1
    jal paint_piece
+   li $a3, 0
   
   j wait_for_keyboard # Wait for keyboard after update pointer.
   
@@ -595,16 +678,30 @@
  insert_piece: # Inserts Piece
   # Insert Mode Activated: place piece in array!
   # Update Position
-  move $a0, $s1
-  move $a1, $s2
-  move $a2, $s0
-  jal get_tile_number
+  move $a0, $s1 # Set Col Position to Current
+  move $a1, $s2 # Set Row Position to Current
+  move $a2, $s0 # Set Player # To the Current One
+  jal get_tile_number # Sets s3 to the tile number.
   bne, $s3, 0, jump_to_keyboard # don't set tile if not empty
   
   jal set_tile_number
   jal update_board_at_pos
   
- 
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+ # CHECK WIN
  check_win:
   # (dcol, drow) for each axis. $s1 = col, $s2 = row of the piece just placed
   li $a2, 1          # horizontal
@@ -655,7 +752,7 @@
   bge $t4, 15, walk_back_start
   move $a0, $t3
   move $a1, $t4
-  jal get_tile_number             # tile -> $s3
+  jal get_tile_number    # tile -> $s3
   bne $s3, $s0, walk_back_start   # empty or opponent: stop this direction
   addi $t8, $t8, 1
   
@@ -753,7 +850,7 @@
  # 1) Get Current Piece
  # 2) Check Horizontal, Diagonal, and Vertical Both Directions in 4 Functions.
  #    If Any Have >= 5 In a Row, Game Is Won For That Player.
-player_wins:
+ player_wins:
   jal draw_win_line
  wait_for_keyboard_after_win:
   lui $t0, 0xFFFF
@@ -904,3 +1001,4 @@ player_wins:
   syscall # A Force of Nature
  
   # End of Assembly Project! 
+  # Jonathan Forgot How to Play His Own Software...
