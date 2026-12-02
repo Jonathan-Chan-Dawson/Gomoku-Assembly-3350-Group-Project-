@@ -278,11 +278,11 @@ paint_piece:
     pieceCol:
       bgt $t7, 10, endPieceCol
       
-      # Calculate squared distance from center (5, 5): r^2 = (x - 5)^2 + (y - 5)^2
-      subi $t8, $t7, 5 # r (x part) = x - 5
-      mul  $t8, $t8, $t8 # r (x part)^2 <= (x-5)^2
-      subi $t9, $t5, 5 # r (y part) = y - 5
-      mul $t9, $t9, $t9 # r
+      # Calculate squared distance from center (5, 5): d^2 = (x - 5)^2 + (y - 5)^2
+      subi $t8, $t7, 5 # dx = x - 5
+      mul  $t8, $t8, $t8 # dx^2
+      subi $t9, $t5, 5 # dy = y - 5
+      mul $t9, $t9, $t9 # dy^2
       add  $t8, $t8, $t9 # d^2 = dx^2 + dy^2
       
       bgt  $t8, 25, nextPixel # Outside circle (r^2 > 25), skip pixel
@@ -467,11 +467,9 @@ paint_piece:
     move $a1, $s2 # row
     jal get_tile_number
     
-    lw $t5, current_mode
-    # beq $t5, 1, end_find_up_spot
+    lw $t5, current_mode    
     bne $s3, $zero, find_up_spot
     
-   end_find_up_spot:
     addi $a0, $s1, 0 # column
     addi $a1, $s2, 1 # row
     jal update_board_at_pos # updates board at the last position
@@ -504,10 +502,8 @@ paint_piece:
     
   
     lw $t5, current_mode
-    # beq $t5, 1, end_find_down_spot
     bne $s3, $zero, find_down_spot
     
-   end_find_down_spot:
     addi $a0, $s1, 0 # column
     addi $a1, $s2, -1 # row
     jal update_board_at_pos
@@ -536,10 +532,8 @@ paint_piece:
     jal get_tile_number
     
     lw $t5, current_mode
-    # beq $t5, 1, end_find_left_spot
     bne $s3, $zero, find_left_spot
     
-  end_find_left_spot:
    addi $a0, $s1, 1 # column
    addi $a1, $s2, 0 # row
    jal update_board_at_pos
@@ -572,10 +566,8 @@ paint_piece:
     jal get_tile_number
     
     lw $t5, current_mode
-    # beq $t5, 1, end_find_right_spot
     bne $s3, $zero, find_right_spot
     
-   end_find_right_spot:
     addi $a0, $s1, -1 # column
     addi $a1, $s2, 0 # row
     jal update_board_at_pos
@@ -992,6 +984,16 @@ paint_piece:
  end_program: 
   li $v0, 10 
   syscall # A Force of Nature
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
  
  
   # End of Assembly Project! 
