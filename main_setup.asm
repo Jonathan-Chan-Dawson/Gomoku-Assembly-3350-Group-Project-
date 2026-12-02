@@ -244,14 +244,8 @@
    lw $ra, 0($sp) #use lw at end
    addi $sp, $sp, 16
    jr $ra
-  
+
 # DRAW PIECE ----------------------------------------------------------------------------
-# Draws a rectangular piece at ($a0, $a1) == (x, y) of size 10x10
-# a2 holds the piece color
-# a3 is 1 for border
-# DRAW PIECE ----------------------------------------------------------------------------
- 
- # DRAW PIECE ----------------------------------------------------------------------------
 # Draws a circular piece at ($a0, $a1) == (x, y) of diameter 11 (radius 5)
 # a2 holds the piece color
 # a3 is 1 for border
@@ -473,8 +467,7 @@ paint_piece:
     move $a1, $s2 # row
     jal get_tile_number
     
-    lw $t5, current_mode
-    beq $t5, 1, end_find_up_spot
+    lw $t5, current_mode    
     bne $s3, $zero, find_up_spot
     
     addi $a0, $s1, 0 # column
@@ -683,7 +676,11 @@ paint_piece:
   
   
   
-  
+  #-----------------------------------------------------------------
+  # after a peice is placed check win runs, It checks to see if the 
+  # 4 vertices that runs through the peice has 5 of the same touching
+  # if the counter ever reaches 5 it declares 
+  #-------------------------------------------------------------------
   
   
   
@@ -847,7 +844,7 @@ paint_piece:
   beq $t1, $zero, wait_for_keyboard_after_win
   lb $t2, 4($t0)
   li $t3, 'r'
-  beq $t2, $t3, func_restart_game     # you already wrote this
+  beq $t2, $t3, func_restart_game   
   j wait_for_keyboard_after_win
   
   # draw_win_line ----------------------------------------------------------------------
@@ -987,6 +984,9 @@ paint_piece:
  end_program: 
   li $v0, 10 
   syscall # A Force of Nature
+ 
+ 
+ 
  
  
  
