@@ -696,11 +696,6 @@ paint_piece:
   
   
   
-  
-  
-  
-  
-  
  # CHECK WIN
  check_win:
   # (dcol, drow) for each axis. $s1 = col, $s2 = row of the piece just placed
@@ -983,7 +978,7 @@ paint_piece:
  func_restart_game: 
   li $t0, 0
   move $t1, $s4
-  
+ 
   clear_loop: 
    bge $t0, 225, clear_done # Crisis Averted
    sw $zero, 0($t1)
@@ -1000,5 +995,6 @@ paint_piece:
   li $v0, 10 
   syscall # A Force of Nature
  
+ 
   # End of Assembly Project! 
-  # Jonathan Forgot How to Play His Own Software...
+  # The 1K Barrier...
