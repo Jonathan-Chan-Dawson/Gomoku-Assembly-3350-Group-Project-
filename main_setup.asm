@@ -690,7 +690,11 @@ paint_piece:
   
   
   
-  
+  #-----------------------------------------------------------------
+  # after a peice is placed check win runs, It checks to see if the 
+  # 4 vertices that runs through the peice has 5 of the same touching
+  # if the counter ever reaches 5 it declares 
+  #-------------------------------------------------------------------
   
   
   
