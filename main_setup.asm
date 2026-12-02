@@ -858,7 +858,7 @@ paint_piece:
   beq $t1, $zero, wait_for_keyboard_after_win
   lb $t2, 4($t0)
   li $t3, 'r'
-  beq $t2, $t3, func_restart_game     # you already wrote this
+  beq $t2, $t3, func_restart_game   
   j wait_for_keyboard_after_win
   
   # draw_win_line ----------------------------------------------------------------------
