@@ -684,7 +684,11 @@ paint_piece:
   
   
   
-  
+  #-----------------------------------------------------------------
+  # after a peice is placed check win runs, It checks to see if the 
+  # 4 vertices that runs through the peice has 5 of the same touching
+  # if the counter ever reaches 5 it declares 
+  #-------------------------------------------------------------------
   
   
   
@@ -848,7 +852,7 @@ paint_piece:
   beq $t1, $zero, wait_for_keyboard_after_win
   lb $t2, 4($t0)
   li $t3, 'r'
-  beq $t2, $t3, func_restart_game     # you already wrote this
+  beq $t2, $t3, func_restart_game   
   j wait_for_keyboard_after_win
   
   # draw_win_line ----------------------------------------------------------------------
