@@ -244,14 +244,8 @@
    lw $ra, 0($sp) #use lw at end
    addi $sp, $sp, 16
    jr $ra
-  
+
 # DRAW PIECE ----------------------------------------------------------------------------
-# Draws a rectangular piece at ($a0, $a1) == (x, y) of size 10x10
-# a2 holds the piece color
-# a3 is 1 for border
-# DRAW PIECE ----------------------------------------------------------------------------
- 
- # DRAW PIECE ----------------------------------------------------------------------------
 # Draws a circular piece at ($a0, $a1) == (x, y) of diameter 11 (radius 5)
 # a2 holds the piece color
 # a3 is 1 for border
@@ -284,11 +278,11 @@ paint_piece:
     pieceCol:
       bgt $t7, 10, endPieceCol
       
-      # Calculate squared distance from center (5, 5): d^2 = (x - 5)^2 + (y - 5)^2
-      subi $t8, $t7, 5 # dx = x - 5
-      mul  $t8, $t8, $t8 # dx^2
-      subi $t9, $t5, 5 # dy = y - 5
-      mul $t9, $t9, $t9 # dy^2
+      # Calculate squared distance from center (5, 5): r^2 = (x - 5)^2 + (y - 5)^2
+      subi $t8, $t7, 5 # r (x part) = x - 5
+      mul  $t8, $t8, $t8 # r (x part)^2 <= (x-5)^2
+      subi $t9, $t5, 5 # r (y part) = y - 5
+      mul $t9, $t9, $t9 # r
       add  $t8, $t8, $t9 # d^2 = dx^2 + dy^2
       
       bgt  $t8, 25, nextPixel # Outside circle (r^2 > 25), skip pixel
@@ -474,7 +468,7 @@ paint_piece:
     jal get_tile_number
     
     lw $t5, current_mode
-    beq $t5, 1, end_find_up_spot
+    # beq $t5, 1, end_find_up_spot
     bne $s3, $zero, find_up_spot
     
    end_find_up_spot:
@@ -510,7 +504,7 @@ paint_piece:
     
   
     lw $t5, current_mode
-    beq $t5, 1, end_find_down_spot
+    # beq $t5, 1, end_find_down_spot
     bne $s3, $zero, find_down_spot
     
    end_find_down_spot:
@@ -542,7 +536,7 @@ paint_piece:
     jal get_tile_number
     
     lw $t5, current_mode
-    beq $t5, 1, end_find_left_spot
+    # beq $t5, 1, end_find_left_spot
     bne $s3, $zero, find_left_spot
     
   end_find_left_spot:
@@ -578,7 +572,7 @@ paint_piece:
     jal get_tile_number
     
     lw $t5, current_mode
-    beq $t5, 1, end_find_right_spot
+    # beq $t5, 1, end_find_right_spot
     bne $s3, $zero, find_right_spot
     
    end_find_right_spot:
