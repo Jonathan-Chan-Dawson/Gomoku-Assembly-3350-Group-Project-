@@ -291,7 +291,7 @@ paint_piece:
       mul $t9, $t9, $t9 # dy^2
       add  $t8, $t8, $t9 # d^2 = dx^2 + dy^2
       
-      bgt  $t8, 20, nextPixel # Outside circle (r^2 > 25), skip pixel
+      bgt  $t8, 20, nextPixel # Outside circle (r^2 > 20), skip pixel
       
       bne  $a3, 1, drawFill # If a3 != 1, draw normal fill color
       blt  $t8, 16, drawFill # Inside inner radius (r^2 < 16), draw fill color
@@ -846,7 +846,7 @@ paint_piece:
   beq $t1, $zero, wait_for_keyboard_after_win
   lb $t2, 4($t0)
   li $t3, 'r'
-  beq $t2, $t3, func_restart_game     # you already wrote this
+  beq $t2, $t3, func_restart_game
   j wait_for_keyboard_after_win
   
   # draw_win_line ----------------------------------------------------------------------
