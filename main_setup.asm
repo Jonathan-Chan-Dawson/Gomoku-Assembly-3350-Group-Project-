@@ -244,64 +244,14 @@
    lw $ra, 0($sp) #use lw at end
    addi $sp, $sp, 16
    jr $ra
-
-  sll $t2, $t2, 2 # Shift 2 literals.
-  add $t2, $s4, $t2 # GOMOKU_GRID + offset
-  lw $s3, 0($t2) # load tile value into $s3
-  jr $ra
-  
-
- # Update Board At Pos
- update_board_at_pos: #$a0 is column, $a1 is row
-  addi $sp, $sp, -16
-  sw $ra, 0($sp)
-  sw $a0, 4($sp)
-  sw $a1, 8($sp)
-  sw $a2, 12($sp)
-  
-  # start of loop
-
-  lw $t0, PIECE_COLOR_P1
-  lw $t1, PIECE_COLOR_P2
-
-  jal get_tile_number #a0 is x, a1 is y, s3 = returned tile number
-
-  # switch to the function: paint or skip drawing piece? <= Calculated.
-  li $t2, 0
-  li $t3, 1
-  li $t4, 2
-  beq $s3, $t2, skip_update
-  beq $s3, $t3, update_color_p1
-  beq $s3, $t4, update_color_p2
-  
-  j end_update # Fall Back: Don't Update
-   
-  # update board functions
-   
-  update_color_p1: #orange
-   lw $a2, PIECE_COLOR_P1
-   jal paint_piece
-   j end_update
-  
-  update_color_p2: #navy
-   lw $a2, PIECE_COLOR_P2
-   jal paint_piece
-   j end_update
-  
-  skip_update: # color it back to the grid or skip
-   lw $a2, BOARD_COLOR # placeholder: in future it'll redraw grid
-   jal draw_empty_piece # placeholder: in future it'll redraw grid
-   j end_update
- 
-  end_update:
-   lw $a2, 12($sp)
-   lw $a1, 8($sp)
-   lw $a0, 4($sp)
-   lw $ra, 0($sp) #use lw at end
-   addi $sp, $sp, 16
-   jr $ra
   
 # DRAW PIECE ----------------------------------------------------------------------------
+# Draws a rectangular piece at ($a0, $a1) == (x, y) of size 10x10
+# a2 holds the piece color
+# a3 is 1 for border
+# DRAW PIECE ----------------------------------------------------------------------------
+ 
+ # DRAW PIECE ----------------------------------------------------------------------------
 # Draws a circular piece at ($a0, $a1) == (x, y) of diameter 11 (radius 5)
 # a2 holds the piece color
 # a3 is 1 for border
@@ -523,7 +473,7 @@ paint_piece:
     move $a1, $s2 # row
     jal get_tile_number
     
-    lw $t5, current_mode    
+    lw $t5, current_mode
     bne $s3, $zero, find_up_spot
     
     addi $a0, $s1, 0 # column
@@ -729,12 +679,15 @@ paint_piece:
   jal set_tile_number
   jal update_board_at_pos
   
-  #-----------------------------------------------------------------
-  # after a peice is placed check win runs, It checks to see if the 
-  # 4 vertices that runs through the peice has 5 of the same touching
-  # if the counter ever reaches 5 it declares 
-  #-------------------------------------------------------------------
- 
+  
+  
+  
+  
+  
+  
+  
+  
+  
  # CHECK WIN
  check_win:
   # (dcol, drow) for each axis. $s1 = col, $s2 = row of the piece just placed
@@ -893,7 +846,7 @@ paint_piece:
   beq $t1, $zero, wait_for_keyboard_after_win
   lb $t2, 4($t0)
   li $t3, 'r'
-  beq $t2, $t3, func_restart_game   
+  beq $t2, $t3, func_restart_game     # you already wrote this
   j wait_for_keyboard_after_win
   
   # draw_win_line ----------------------------------------------------------------------
@@ -1033,5 +986,15 @@ paint_piece:
  end_program: 
   li $v0, 10 
   syscall # A Force of Nature
-
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
   # End of Assembly Project! 
+  # The 1K Barrier...
