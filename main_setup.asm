@@ -37,6 +37,7 @@
  WIN_END_ROW: .word 0
  
  WIN_COLOR: .word 0x0022FF22 # green
+ .include "weights.asm"
   
  .text
  .globl main
@@ -823,7 +824,7 @@ paint_piece:
  
   set_to_p2:
    li $s0, 2
-   j jump_to_game_loop
+   j cpu_turn
  
  jump_to_game_loop:
   j game_loop
@@ -987,6 +988,8 @@ paint_piece:
   li $v0, 10 
   syscall # A Force of Nature
  
+ 
+ .include "cpu_move.asm"
  
  
  
