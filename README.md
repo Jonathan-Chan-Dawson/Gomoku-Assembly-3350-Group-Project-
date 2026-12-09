@@ -28,5 +28,6 @@ Single-player Auburn-themed gomoku game against an AI.
 - Players alternate placing pieces on a 15x15 grid
 - Goal: Get 5 in a row before your opponent
 
-## Videos:
+Gameplay and setup videos can be found in the Videos folder
+
 
